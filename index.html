@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="자산관리">
   <meta name="theme-color" content="#ffffff">
@@ -15,25 +16,25 @@
 <body>
   <header class="topbar">
     <h1>자산관리</h1>
-    <button id="refreshBtn" class="btn-refresh" aria-label="새로고침">↻</button>
+    <button id="addBtn" class="btn-add-circle" aria-label="종목 추가">+</button>
   </header>
 
   <main>
     <section class="summary">
       <div class="summary-item">
-        <span class="label">총 매수금액</span>
-        <span class="value" id="totalBuy">-</span>
-      </div>
-      <div class="summary-item">
-        <span class="label">총 평가금액</span>
+        <span class="label">총평가액</span>
         <span class="value" id="totalValue">-</span>
       </div>
       <div class="summary-item">
-        <span class="label">총 손익금액</span>
+        <span class="label">총투자액</span>
+        <span class="value" id="totalBuy">-</span>
+      </div>
+      <div class="summary-item">
+        <span class="label">총손익</span>
         <span class="value" id="totalPnl">-</span>
       </div>
       <div class="summary-item">
-        <span class="label">총 손익률</span>
+        <span class="label">손익률</span>
         <span class="value" id="totalPnlRate">-</span>
       </div>
     </section>
@@ -41,34 +42,55 @@
     <section class="holdings">
       <div class="holdings-header">
         <span>종목</span>
-        <span>매수금액</span>
         <span>현재가</span>
+        <span>매수금액</span>
         <span>평가금액</span>
         <span>손익</span>
-        <span></span>
       </div>
       <div id="holdingsList" class="holdings-list"></div>
     </section>
+  </main>
 
-    <section class="add-form">
-      <h2>종목 추가</h2>
+  <!-- 종목 추가 모달 -->
+  <div id="addModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span>종목 추가</span>
+        <button id="closeAdd" class="btn-close">✕</button>
+      </div>
       <div class="form-row search-row">
-        <input id="searchInput" type="text" placeholder="종목명 또는 심볼 검색 (예: 애플, AAPL)" autocomplete="off">
+        <input id="searchInput" type="text" placeholder="종목명 또는 심볼 검색" autocomplete="off">
         <ul id="suggestions" class="suggestions"></ul>
       </div>
       <div id="selectedSymbol" class="selected-symbol hidden"></div>
       <div class="form-row">
-        <input id="buyPriceInput" type="number" step="any" placeholder="매수 단가 (원)">
-        <input id="quantityInput" type="number" step="any" placeholder="수량">
+        <input id="buyPriceInput" type="text" inputmode="numeric" placeholder="매수 단가 (원)">
       </div>
       <div class="form-row">
-        <button id="addBtn" class="btn-add">추가</button>
+        <input id="quantityInput" type="text" inputmode="decimal" placeholder="수량">
       </div>
-    </section>
+      <button id="confirmAdd" class="btn-primary">추가</button>
+    </div>
+  </div>
 
-    <p class="last-updated">마지막 업데이트: <span id="lastUpdated">-</span></p>
-  </main>
+  <!-- 수정 모달 -->
+  <div id="editModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span id="editTitle">수정</span>
+        <button id="closeEdit" class="btn-close">✕</button>
+      </div>
+      <div class="form-row">
+        <input id="editBuyPrice" type="text" inputmode="numeric" placeholder="매수 단가 (원)">
+      </div>
+      <div class="form-row">
+        <input id="editQuantity" type="text" inputmode="decimal" placeholder="수량">
+      </div>
+      <button id="confirmEdit" class="btn-primary">저장</button>
+    </div>
+  </div>
 
+  <!-- 차트 모달 -->
   <div id="chartModal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
