@@ -1,7 +1,7 @@
 // ====== 설정 ======
-const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
-const YAHOO_PROXY = `${SUPABASE_URL}/functions/v1/yahoo-proxy`;
+const SUPABASE_URL = 'https://pjpztljshqetkgdwxnam.supabase.co/rest/v1/';
+const SUPABASE_ANON_KEY = ' eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqcHp0bGpzaHFldGtnZHd4bmFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NDAxMjQsImV4cCI6MjExMzUxNjEyNH0.-u098zfi0-h5X9EdvIticg68jBl9jcqqS2WxSJ2Q_TA';
+const YAHOO_PROXY = `https://pjpztljshqetkgdwxnam.supabase.co/rest/v1//functions/v1/yahoo-proxy`;
 
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
