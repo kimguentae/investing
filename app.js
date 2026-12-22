@@ -9,7 +9,7 @@ const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 // ====== 상태 ======
 let holdings = [];
 let quotes = {};
-let selectedStock = null; // { symbol, name, currency }
+let selectedStock = null;
 let chart = null;
 
 const $ = (id) => document.getElementById(id);
@@ -46,13 +46,17 @@ function render() {
     return;
   }
 
+  const usdkrw = quotes['__USDKRW__']?.price || 1350;
   let totalBuy = 0, totalValue = 0;
 
   holdings.forEach(h => {
     const q = quotes[h.symbol];
-    const price = q?.price ?? null;
+    const rawPrice = q?.price ?? null;
+    const priceKrw = rawPrice != null
+      ? (q.currency === 'USD' ? rawPrice * usdkrw : rawPrice)
+      : null;
     const buyAmt = h.buy_price * h.quantity;
-    const valueAmt = price != null ? price * h.quantity : buyAmt;
+    const valueAmt = priceKrw != null ? priceKrw * h.quantity : buyAmt;
     const pnl = valueAmt - buyAmt;
     const pnlRate = buyAmt ? (pnl / buyAmt) * 100 : 0;
 
@@ -68,17 +72,22 @@ function render() {
         <span class="sym">${h.symbol}</span>
         <span class="nm">${h.name || ''}</span>
       </div>
-      <span>${fmt(buyAmt)}</span>
-      <span>${price != null ? fmt(price) : '-'}</span>
-      <span>${fmt(valueAmt)}</span>
-      <span class="${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
+      <span class="cell">${fmt(buyAmt)}</span>
+      <span class="cell">${priceKrw != null ? fmt(priceKrw) : '-'}</span>
+      <span class="cell">${fmt(valueAmt)}</span>
+      <span class="cell ${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
       <button class="btn-delete" data-id="${h.id}" aria-label="삭제">🗑</button>
     `;
-    row.querySelector('.holding-symbol').addEventListener('click', () => openChart(h.symbol, h.name));
-    row.querySelector('span:nth-child(2)').addEventListener('click', () => openChart(h.symbol, h.name));
-    row.querySelector('span:nth-child(3)').addEventListener('click', () => openChart(h.symbol, h.name));
-    row.querySelector('span:nth-child(4)').addEventListener('click', () => openChart(h.symbol, h.name));
-    row.querySelector('span:nth-child(5)').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelectorAll('.cell').forEach(c => {
+      c.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openChart(h.symbol, h.name);
+      });
+    });
+    row.querySelector('.holding-symbol').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openChart(h.symbol, h.name);
+    });
     row.querySelector('.btn-delete').addEventListener('click', (e) => {
       e.stopPropagation();
       deleteHolding(h.id, h.symbol);
@@ -144,28 +153,45 @@ $('closeChart').addEventListener('click', () => $('chartModal').classList.add('h
 
 // ====== 종목 검색 ======
 let searchTimer = null;
+
 $('searchInput').addEventListener('input', (e) => {
+  // 입력이 바뀌면 이전 선택 무효화
+  selectedStock = null;
+  $('selectedSymbol').classList.add('hidden');
+
   const q = e.target.value.trim();
   clearTimeout(searchTimer);
   if (q.length < 1) { $('suggestions').classList.remove('show'); return; }
+
   searchTimer = setTimeout(async () => {
     try {
       const res = await fetch(`${YAHOO_PROXY}?search=${encodeURIComponent(q)}`);
       const data = await res.json();
       const ul = $('suggestions');
       ul.innerHTML = '';
-      (data.quotes || []).forEach(q => {
+
+      (data.quotes || []).forEach(item => {
         const li = document.createElement('li');
-        li.innerHTML = `<span class="s-sym">${q.symbol}</span><span class="s-name">${q.shortname || q.longname || ''}</span>`;
-        li.addEventListener('click', () => {
-          selectedStock = { symbol: q.symbol, name: q.shortname || q.longname || '' };
-          $('searchInput').value = `${q.symbol} — ${selectedStock.name}`;
-          $('selectedSymbol').textContent = `선택됨: ${q.symbol} (${selectedStock.name})`;
+        li.innerHTML = `<span class="s-sym">${item.symbol}</span><span class="s-name">${item.shortname || item.longname || ''}</span>`;
+
+        li.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          // selectedStock 설정
+          selectedStock = {
+            symbol: item.symbol,
+            name: item.shortname || item.longname || ''
+          };
+          // 프로그래밍 방식으로 value 설정 → input 이벤트 발동 안 함
+          $('searchInput').value = item.symbol;
+          // 선택 표시
+          $('selectedSymbol').textContent = `선택됨: ${item.symbol} (${selectedStock.name})`;
           $('selectedSymbol').classList.remove('hidden');
           ul.classList.remove('show');
         });
+
         ul.appendChild(li);
       });
+
       ul.classList.toggle('show', ul.children.length > 0);
     } catch (e) { console.error(e); }
   }, 300);
@@ -174,6 +200,7 @@ $('searchInput').addEventListener('input', (e) => {
 // ====== 추가 ======
 $('addBtn').addEventListener('click', async () => {
   if (!selectedStock) { alert('검색해서 종목을 선택하세요.'); return; }
+
   const buy_price = parseFloat($('buyPriceInput').value);
   const quantity = parseFloat($('quantityInput').value);
   if (!buy_price || !quantity) { alert('매수 단가와 수량을 입력하세요.'); return; }
@@ -192,6 +219,7 @@ $('addBtn').addEventListener('click', async () => {
   $('buyPriceInput').value = '';
   $('quantityInput').value = '';
   $('selectedSymbol').classList.add('hidden');
+  $('suggestions').classList.remove('show');
 
   await loadHoldings();
   await loadQuotes();
