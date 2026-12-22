@@ -227,9 +227,9 @@ $('addBtn').addEventListener('click', async () => {
 
 $('refreshBtn').addEventListener('click', loadQuotes);
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(console.error);
-}
+// if ('serviceWorker' in navigator) {
+//   navigator.serviceWorker.register('sw.js').catch(console.error);
+// }
 
 (async function init() {
   await loadHoldings();
