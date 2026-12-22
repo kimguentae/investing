@@ -1,27 +1,19 @@
 // ====== 설정 ======
-// Supabase 프로젝트 생성 후 아래 두 값을 교체하세요
-const SUPABASE_URL = 'https://pjpztljshqetkgdwxnam.supabase.co/rest/v1/';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBqcHp0bGpzaHFldGtnZHd4bmFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NDAxMjQsImV4cCI6MjExMzUxNjEyNH0.-u098zfi0-h5X9EdvIticg68jBl9jcqqS2WxSJ2Q_TA';
+const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
 const YAHOO_PROXY = `${SUPABASE_URL}/functions/v1/yahoo-proxy`;
 
-// ====== Supabase 초기화 ======
 const { createClient } = supabase;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ====== 상태 ======
 let holdings = [];
-let quotes = {}; // { symbol: { price, currency } }
-let usdCny = 7.2; // 기본값, 실제 환율로 갱신
+let quotes = {};
+let selectedStock = null; // { symbol, name, currency }
 let chart = null;
 
-// ====== 유틸 ======
 const $ = (id) => document.getElementById(id);
-const fmt = (n) => n == null ? '-' : n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
-
-function setLastUpdated() {
-  const now = new Date();
-  $('lastUpdated').textContent = now.toLocaleTimeString('ko-KR');
-}
+const fmt = (n) => n == null ? '-' : Math.round(n).toLocaleString('ko-KR');
 
 // ====== 데이터 로드 ======
 async function loadHoldings() {
@@ -32,19 +24,14 @@ async function loadHoldings() {
 }
 
 async function loadQuotes() {
-  if (!holdings.length) return;
+  if (!holdings.length) { render(); return; }
   const symbols = holdings.map(h => h.symbol).join(',');
   try {
-    const res = await fetch(`${YAHOO_PROXY}?symbols=${encodeURIComponent(symbols)}`);
+    const res = await fetch(`${YAHOO_PROXY}?symbols=${encodeURIComponent(symbols)}&fx=1`);
     if (!res.ok) throw new Error(`proxy ${res.status}`);
     quotes = await res.json();
-    // 환율 갱신 (USD/CNY)
-    const fx = quotes['CNY=X']?.price || quotes['USDCNY=X']?.price;
-    if (fx) usdCny = fx;
-    setLastUpdated();
-  } catch (e) {
-    console.error('quotes error', e);
-  }
+    $('lastUpdated').textContent = new Date().toLocaleTimeString('ko-KR');
+  } catch (e) { console.error(e); }
   render();
 }
 
@@ -55,11 +42,11 @@ function render() {
 
   if (!holdings.length) {
     list.innerHTML = '<div class="empty">보유 종목이 없습니다. 아래에서 추가하세요.</div>';
-    updateSummary([]);
+    updateSummary(0, 0);
     return;
   }
 
-  let totals = { buy: 0, value: 0 };
+  let totalBuy = 0, totalValue = 0;
 
   holdings.forEach(h => {
     const q = quotes[h.symbol];
@@ -69,8 +56,8 @@ function render() {
     const pnl = valueAmt - buyAmt;
     const pnlRate = buyAmt ? (pnl / buyAmt) * 100 : 0;
 
-    totals.buy += toCny(buyAmt, h.currency);
-    totals.value += toCny(valueAmt, h.currency);
+    totalBuy += buyAmt;
+    totalValue += valueAmt;
 
     const cls = pnl > 0 ? 'up' : pnl < 0 ? 'down' : '';
 
@@ -85,32 +72,43 @@ function render() {
       <span>${price != null ? fmt(price) : '-'}</span>
       <span>${fmt(valueAmt)}</span>
       <span class="${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
+      <button class="btn-delete" data-id="${h.id}" aria-label="삭제">🗑</button>
     `;
-    row.addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('.holding-symbol').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('span:nth-child(2)').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('span:nth-child(3)').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('span:nth-child(4)').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('span:nth-child(5)').addEventListener('click', () => openChart(h.symbol, h.name));
+    row.querySelector('.btn-delete').addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteHolding(h.id, h.symbol);
+    });
     list.appendChild(row);
   });
 
-  updateSummary(totals);
+  updateSummary(totalBuy, totalValue);
 }
 
-function toCny(amount, currency) {
-  if (currency === 'CNY') return amount;
-  if (currency === 'USD') return amount * usdCny;
-  if (currency === 'HKD') return amount * (usdCny / 7.8);
-  return amount;
-}
-
-function updateSummary(totals) {
-  const pnl = totals.value - totals.buy;
-  const rate = totals.buy ? (pnl / totals.buy) * 100 : 0;
+function updateSummary(totalBuy, totalValue) {
+  const pnl = totalValue - totalBuy;
+  const rate = totalBuy ? (pnl / totalBuy) * 100 : 0;
   const cls = pnl > 0 ? 'up' : pnl < 0 ? 'down' : '';
 
-  $('totalBuy').textContent = fmt(totals.buy) + ' CNY';
-  $('totalValue').textContent = fmt(totals.value) + ' CNY';
-  $('totalPnl').textContent = (pnl >= 0 ? '+' : '') + fmt(pnl) + ' CNY';
+  $('totalBuy').textContent = fmt(totalBuy) + '원';
+  $('totalValue').textContent = fmt(totalValue) + '원';
+  $('totalPnl').textContent = (pnl >= 0 ? '+' : '') + fmt(pnl) + '원';
   $('totalPnl').className = 'value ' + cls;
   $('totalPnlRate').textContent = rate.toFixed(2) + '%';
   $('totalPnlRate').className = 'value ' + cls;
+}
+
+// ====== 삭제 ======
+async function deleteHolding(id, symbol) {
+  if (!confirm(`${symbol} 종목을 삭제할까요?`)) return;
+  const { error } = await db.from('holdings').delete().eq('id', id);
+  if (error) { alert('삭제 실패: ' + error.message); return; }
+  await loadHoldings();
+  await loadQuotes();
 }
 
 // ====== 차트 ======
@@ -125,18 +123,15 @@ async function openChart(symbol, name) {
 
     if (chart) chart.remove();
     chart = LightweightCharts.createChart($('chartContainer'), {
-      layout: { background: { color: '#1e293b' }, textColor: '#e2e8f0' },
-      grid: { vertLines: { color: '#334155' }, horzLines: { color: '#334155' } },
-      timeScale: { timeVisible: false },
+      layout: { background: { color: '#ffffff' }, textColor: '#0f172a' },
+      grid: { vertLines: { color: '#e2e8f0' }, horzLines: { color: '#e2e8f0' } },
       width: $('chartContainer').clientWidth,
       height: 300,
     });
 
     const lineSeries = chart.addLineSeries({ color: '#3b82f6', lineWidth: 2 });
-    const points = data.timestamp.map((t, i) => ({
-      time: t,
-      value: data.close[i],
-    })).filter(p => p.value != null);
+    const points = data.timestamp.map((t, i) => ({ time: t, value: data.close[i] }))
+      .filter(p => p.value != null);
     lineSeries.setData(points);
     chart.timeScale().fitContent();
   } catch (e) {
@@ -145,59 +140,28 @@ async function openChart(symbol, name) {
   }
 }
 
-$('closeChart').addEventListener('click', () => {
-  $('chartModal').classList.add('hidden');
-});
+$('closeChart').addEventListener('click', () => $('chartModal').classList.add('hidden'));
 
-// ====== 종목 추가 ======
-$('addBtn').addEventListener('click', async () => {
-  const symbol = $('symbolInput').value.trim().toUpperCase();
-  const name = $('nameInput').value.trim();
-  const buy_price = parseFloat($('buyPriceInput').value);
-  const quantity = parseFloat($('quantityInput').value);
-  const currency = $('currencyInput').value;
-
-  if (!symbol || !buy_price || !quantity) {
-    alert('심볼, 매수 단가, 수량을 입력하세요.');
-    return;
-  }
-
-  const { error } = await db.from('holdings').insert({ symbol, name, buy_price, quantity, currency });
-  if (error) { alert('추가 실패: ' + error.message); return; }
-
-  $('symbolInput').value = '';
-  $('nameInput').value = '';
-  $('buyPriceInput').value = '';
-  $('quantityInput').value = '';
-
-  await loadHoldings();
-  await loadQuotes();
-});
-
-// ====== 새로고침 ======
-$('refreshBtn').addEventListener('click', async () => {
-  await loadQuotes();
-});
-
-// ====== 검색 제안 ======
-let suggestTimer = null;
-$('symbolInput').addEventListener('input', (e) => {
+// ====== 종목 검색 ======
+let searchTimer = null;
+$('searchInput').addEventListener('input', (e) => {
   const q = e.target.value.trim();
-  clearTimeout(suggestTimer);
+  clearTimeout(searchTimer);
   if (q.length < 1) { $('suggestions').classList.remove('show'); return; }
-  suggestTimer = setTimeout(async () => {
+  searchTimer = setTimeout(async () => {
     try {
       const res = await fetch(`${YAHOO_PROXY}?search=${encodeURIComponent(q)}`);
       const data = await res.json();
       const ul = $('suggestions');
       ul.innerHTML = '';
-      (data.quotes || []).slice(0, 8).forEach(q => {
+      (data.quotes || []).forEach(q => {
         const li = document.createElement('li');
-        li.textContent = `${q.symbol} — ${q.shortname || q.longname || ''}`;
+        li.innerHTML = `<span class="s-sym">${q.symbol}</span><span class="s-name">${q.shortname || q.longname || ''}</span>`;
         li.addEventListener('click', () => {
-          $('symbolInput').value = q.symbol;
-          $('nameInput').value = q.shortname || q.longname || '';
-          $('currencyInput').value = (q.currency || 'USD').toUpperCase();
+          selectedStock = { symbol: q.symbol, name: q.shortname || q.longname || '' };
+          $('searchInput').value = `${q.symbol} — ${selectedStock.name}`;
+          $('selectedSymbol').textContent = `선택됨: ${q.symbol} (${selectedStock.name})`;
+          $('selectedSymbol').classList.remove('hidden');
           ul.classList.remove('show');
         });
         ul.appendChild(li);
@@ -207,12 +171,38 @@ $('symbolInput').addEventListener('input', (e) => {
   }, 300);
 });
 
-// ====== Service Worker ======
+// ====== 추가 ======
+$('addBtn').addEventListener('click', async () => {
+  if (!selectedStock) { alert('검색해서 종목을 선택하세요.'); return; }
+  const buy_price = parseFloat($('buyPriceInput').value);
+  const quantity = parseFloat($('quantityInput').value);
+  if (!buy_price || !quantity) { alert('매수 단가와 수량을 입력하세요.'); return; }
+
+  const { error } = await db.from('holdings').insert({
+    symbol: selectedStock.symbol,
+    name: selectedStock.name,
+    buy_price,
+    quantity,
+    currency: 'KRW',
+  });
+  if (error) { alert('추가 실패: ' + error.message); return; }
+
+  selectedStock = null;
+  $('searchInput').value = '';
+  $('buyPriceInput').value = '';
+  $('quantityInput').value = '';
+  $('selectedSymbol').classList.add('hidden');
+
+  await loadHoldings();
+  await loadQuotes();
+});
+
+$('refreshBtn').addEventListener('click', loadQuotes);
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(console.error);
 }
 
-// ====== 시작 ======
 (async function init() {
   await loadHoldings();
   await loadQuotes();

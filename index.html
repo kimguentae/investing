@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="자산관리">
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color" content="#ffffff">
   <title>자산관리</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -19,7 +19,7 @@
   </header>
 
   <main>
-    <section class="summary" id="summary">
+    <section class="summary">
       <div class="summary-item">
         <span class="label">총 매수금액</span>
         <span class="value" id="totalBuy">-</span>
@@ -45,29 +45,23 @@
         <span>현재가</span>
         <span>평가금액</span>
         <span>손익</span>
+        <span></span>
       </div>
       <div id="holdingsList" class="holdings-list"></div>
     </section>
 
     <section class="add-form">
       <h2>종목 추가</h2>
-      <div class="form-row">
-        <input id="symbolInput" type="text" placeholder="심볼 (예: AAPL, BTC-USD)" autocomplete="off">
+      <div class="form-row search-row">
+        <input id="searchInput" type="text" placeholder="종목명 또는 심볼 검색 (예: 애플, AAPL)" autocomplete="off">
         <ul id="suggestions" class="suggestions"></ul>
       </div>
+      <div id="selectedSymbol" class="selected-symbol hidden"></div>
       <div class="form-row">
-        <input id="nameInput" type="text" placeholder="표시 이름 (예: 애플)">
-      </div>
-      <div class="form-row">
-        <input id="buyPriceInput" type="number" step="any" placeholder="매수 단가">
+        <input id="buyPriceInput" type="number" step="any" placeholder="매수 단가 (원)">
         <input id="quantityInput" type="number" step="any" placeholder="수량">
       </div>
       <div class="form-row">
-        <select id="currencyInput">
-          <option value="USD">USD</option>
-          <option value="HKD">HKD</option>
-          <option value="CNY">CNY</option>
-        </select>
         <button id="addBtn" class="btn-add">추가</button>
       </div>
     </section>
