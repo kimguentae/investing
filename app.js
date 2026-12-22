@@ -12,12 +12,10 @@ let quotes = {};
 let selectedStock = null;
 let chart = null;
 let editingId = null;
-let lastSwap = null; // 스와이프 중인 행
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n == null ? '-' : Math.round(n).toLocaleString('ko-KR');
 
-// 숫자에 콤마 추가
 function addComma(str) {
   const num = str.replace(/[^0-9.]/g, '');
   if (!num) return '';
@@ -96,13 +94,11 @@ function render() {
       </div>
     `;
 
-    // 스와이프 이벤트
     initSwipe(row);
 
-    // 클릭 → 차트 (스와이프 중이 아닐 때)
     row.querySelector('.swipe-content').addEventListener('click', () => {
       if (row.classList.contains('swiped')) {
-        row.classList.remove('swiped');
+        closeSwipe(row);
       } else {
         openChart(h.symbol, h.name);
       }
@@ -124,6 +120,13 @@ function render() {
   updateSummary(totalBuy, totalValue);
 }
 
+function closeSwipe(row) {
+  const content = row.querySelector('.swipe-content');
+  content.style.transition = 'transform 0.2s ease';
+  content.style.transform = 'translateX(0)';
+  row.classList.remove('swiped');
+}
+
 function updateSummary(totalBuy, totalValue) {
   const pnl = totalValue - totalBuy;
   const rate = totalBuy ? (pnl / totalBuy) * 100 : 0;
@@ -139,30 +142,57 @@ function updateSummary(totalBuy, totalValue) {
 
 // ====== 스와이프 ======
 function initSwipe(row) {
-  let startX = 0, currentX = 0, isSwiping = false;
-
   const content = row.querySelector('.swipe-content');
+  let startX = 0, currentX = 0, isSwiping = false, isOpen = false;
+  const ACTION_WIDTH = 120;
 
   row.addEventListener('touchstart', (e) => {
     startX = e.touches[0].clientX;
+    currentX = startX;
     isSwiping = false;
+    isOpen = row.classList.contains('swiped');
+    content.style.transition = 'none';
   }, { passive: true });
 
   row.addEventListener('touchmove', (e) => {
     currentX = e.touches[0].clientX;
     const diff = currentX - startX;
+
     if (Math.abs(diff) > 10) isSwiping = true;
-    if (diff < 0 && Math.abs(diff) > 30) {
-      // 왼쪽 스와이프
-      row.classList.add('swiped');
-    } else if (diff > 30) {
-      row.classList.remove('swiped');
+
+    if (isOpen) {
+      // 이미 열린 상태에서 오른쪽으로 닫기
+      const move = Math.min(0, -ACTION_WIDTH + diff);
+      content.style.transform = `translateX(${move}px)`;
+    } else if (diff < 0) {
+      const move = Math.max(diff, -ACTION_WIDTH);
+      content.style.transform = `translateX(${move}px)`;
+    } else {
+      content.style.transform = 'translateX(0)';
     }
   }, { passive: true });
 
   row.addEventListener('touchend', () => {
+    content.style.transition = 'transform 0.2s ease';
+    const diff = currentX - startX;
+
+    if (isOpen) {
+      if (diff > ACTION_WIDTH / 2) {
+        closeSwipe(row);
+      } else {
+        content.style.transform = `translateX(-${ACTION_WIDTH}px)`;
+      }
+    } else {
+      if (diff < -ACTION_WIDTH / 2) {
+        content.style.transform = `translateX(-${ACTION_WIDTH}px)`;
+        row.classList.add('swiped');
+      } else {
+        content.style.transform = 'translateX(0)';
+        row.classList.remove('swiped');
+      }
+    }
+
     if (isSwiping) {
-      // 스와이프 후 클릭 이벤트 방지
       setTimeout(() => { isSwiping = false; }, 100);
     }
   });
@@ -267,12 +297,12 @@ $('searchInput').addEventListener('input', (e) => {
 
       (data.quotes || []).forEach(item => {
         const li = document.createElement('li');
-        li.innerHTML = `<span class="s-sym">${item.symbol}</span><span class="s-name">${item.shortname || item.longname || ''}</span>`;
+        li.innerHTML = `<span class="s-sym">${item.shortname || item.longname || item.symbol}</span><span class="s-name">${item.symbol}</span>`;
         li.addEventListener('click', (ev) => {
           ev.stopPropagation();
           selectedStock = { symbol: item.symbol, name: item.shortname || item.longname || '' };
-          $('searchInput').value = item.symbol;
-          $('selectedSymbol').textContent = `선택됨: ${selectedStock.name}`;
+          $('searchInput').value = selectedStock.name || item.symbol;
+          $('selectedSymbol').textContent = `선택됨: ${selectedStock.name || selectedStock.symbol}`;
           $('selectedSymbol').classList.remove('hidden');
           ul.classList.remove('show');
         });
