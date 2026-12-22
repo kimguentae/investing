@@ -83,7 +83,7 @@ function render() {
     row.innerHTML = `
       <div class="swipe-content">
         <span class="holding-name">${h.name || h.symbol}</span>
-        <span class="cell">${priceKrw != null ? fmt(priceKrw) : '-'}</span>
+        <span class="price-cell">${priceKrw != null ? fmt(priceKrw) : '-'}<small>${fmt(h.buy_price)}</small></span>
         <span class="cell">${fmt(buyAmt)}</span>
         <span class="cell">${fmt(valueAmt)}</span>
         <span class="pnl-cell ${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
@@ -161,7 +161,6 @@ function initSwipe(row) {
     if (Math.abs(diff) > 10) isSwiping = true;
 
     if (isOpen) {
-      // 이미 열린 상태에서 오른쪽으로 닫기
       const move = Math.min(0, -ACTION_WIDTH + diff);
       content.style.transform = `translateX(${move}px)`;
     } else if (diff < 0) {
@@ -235,7 +234,7 @@ $('confirmEdit').addEventListener('click', async () => {
   await loadQuotes();
 });
 
-// ====== 차트 ======
+// ====== 차트 (캔들차트) ======
 async function openChart(symbol, name) {
   $('chartTitle').textContent = `${name || symbol}`;
   $('chartModal').classList.remove('hidden');
@@ -243,7 +242,7 @@ async function openChart(symbol, name) {
   try {
     const res = await fetch(`${YAHOO_PROXY}?chart=${encodeURIComponent(symbol)}`);
     const data = await res.json();
-    if (!data.timestamp || !data.close) throw new Error('no chart data');
+    if (!data.timestamp || !data.open || !data.close) throw new Error('no chart data');
 
     if (chart) chart.remove();
     chart = LightweightCharts.createChart($('chartContainer'), {
@@ -253,10 +252,24 @@ async function openChart(symbol, name) {
       height: 300,
     });
 
-    const lineSeries = chart.addLineSeries({ color: '#3b82f6', lineWidth: 2 });
-    const points = data.timestamp.map((t, i) => ({ time: t, value: data.close[i] }))
-      .filter(p => p.value != null);
-    lineSeries.setData(points);
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#ef4444',
+      downColor: '#3b82f6',
+      borderUpColor: '#ef4444',
+      borderDownColor: '#3b82f6',
+      wickUpColor: '#ef4444',
+      wickDownColor: '#3b82f6',
+    });
+
+    const points = data.timestamp.map((t, i) => ({
+      time: t,
+      open: data.open[i],
+      high: data.high[i],
+      low: data.low[i],
+      close: data.close[i],
+    })).filter(p => p.open != null && p.close != null);
+
+    candleSeries.setData(points);
     chart.timeScale().fitContent();
   } catch (e) {
     console.error(e);
