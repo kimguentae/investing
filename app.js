@@ -75,14 +75,13 @@ function render() {
     totalBuy += buyAmt;
     totalValue += valueAmt;
 
-    const cls = pnl > 0 ? 'up' : pnl < 0 ? 'down' : '';
+    const pnlCls = pnl > 0 ? 'up' : pnl < 0 ? 'down' : '';
 
     // 현재가 색상: 매수단가와 비교
-    let priceCls = '';
+    let priceCls = 'price-flat';
     if (priceKrw != null) {
-      if (priceKrw > h.buy_price) priceCls = 'up';
-      else if (priceKrw < h.buy_price) priceCls = 'down';
-      else priceCls = 'flat';
+      if (priceKrw > h.buy_price) priceCls = 'price-up';
+      else if (priceKrw < h.buy_price) priceCls = 'price-down';
     }
 
     const row = document.createElement('div');
@@ -91,10 +90,21 @@ function render() {
     row.innerHTML = `
       <div class="swipe-content">
         <span class="holding-name">${h.name || h.symbol}</span>
-        <span class="price-cell ${priceCls}">${priceKrw != null ? fmt(priceKrw) : '-'}<small>${fmt(h.buy_price)}</small></span>
-        <span class="cell">${fmt(buyAmt)}</span>
-        <span class="cell">${fmt(valueAmt)}</span>
-        <span class="pnl-cell ${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
+
+        <span class="price-cell">
+          <span class="cell-main ${priceCls}">${priceKrw != null ? fmt(priceKrw) : '-'}</span>
+          <small class="cell-sub">${fmt(h.buy_price)}</small>
+        </span>
+
+        <span class="value-cell">
+          <span class="cell-main">${fmt(valueAmt)}</span>
+          <small class="cell-sub">${fmt(buyAmt)}</small>
+        </span>
+
+        <span class="pnl-cell">
+          <span class="cell-main ${pnlCls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}</span>
+          <small class="cell-sub ${pnlCls}">${pnlRate.toFixed(2)}%</small>
+        </span>
       </div>
       <div class="swipe-actions">
         <button class="swipe-edit">수정</button>
