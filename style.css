@@ -172,6 +172,7 @@ main {
 
 .up { color: var(--up); }
 .down { color: var(--down); }
+.flat { color: var(--text); }
 
 .swipe-actions {
   position: absolute;

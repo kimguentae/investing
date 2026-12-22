@@ -77,13 +77,21 @@ function render() {
 
     const cls = pnl > 0 ? 'up' : pnl < 0 ? 'down' : '';
 
+    // 현재가 색상: 매수단가와 비교
+    let priceCls = '';
+    if (priceKrw != null) {
+      if (priceKrw > h.buy_price) priceCls = 'up';
+      else if (priceKrw < h.buy_price) priceCls = 'down';
+      else priceCls = 'flat';
+    }
+
     const row = document.createElement('div');
     row.className = 'holding-row';
     row.dataset.id = h.id;
     row.innerHTML = `
       <div class="swipe-content">
         <span class="holding-name">${h.name || h.symbol}</span>
-        <span class="price-cell">${priceKrw != null ? fmt(priceKrw) : '-'}<small>${fmt(h.buy_price)}</small></span>
+        <span class="price-cell ${priceCls}">${priceKrw != null ? fmt(priceKrw) : '-'}<small>${fmt(h.buy_price)}</small></span>
         <span class="cell">${fmt(buyAmt)}</span>
         <span class="cell">${fmt(valueAmt)}</span>
         <span class="pnl-cell ${cls}">${pnl >= 0 ? '+' : ''}${fmt(pnl)}<br><small>${pnlRate.toFixed(2)}%</small></span>
@@ -210,6 +218,7 @@ async function deleteHolding(id, symbol) {
 function openEdit(h) {
   editingId = h.id;
   $('editTitle').textContent = `${h.name || h.symbol} 수정`;
+  $('editName').value = h.name || '';
   $('editBuyPrice').value = addComma(String(Math.round(h.buy_price)));
   $('editQuantity').value = h.quantity;
   $('editModal').classList.remove('hidden');
@@ -222,11 +231,14 @@ $('editBuyPrice').addEventListener('input', (e) => {
 });
 
 $('confirmEdit').addEventListener('click', async () => {
+  const name = $('editName').value.trim();
   const buy_price = removeComma($('editBuyPrice').value);
   const quantity = parseFloat($('editQuantity').value);
   if (!buy_price || !quantity) { alert('매수 단가와 수량을 입력하세요.'); return; }
 
-  const { error } = await db.from('holdings').update({ buy_price, quantity }).eq('id', editingId);
+  const { error } = await db.from('holdings')
+    .update({ name, buy_price, quantity })
+    .eq('id', editingId);
   if (error) { alert('수정 실패: ' + error.message); return; }
 
   $('editModal').classList.add('hidden');
