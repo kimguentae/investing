@@ -1,4 +1,4 @@
-const CACHE = 'asset-manager-v12';
+const CACHE = 'asset-manager-v13';
 const ASSETS = ['/', '/index.html', '/style.css', '/app.js', '/manifest.json'];
 
 self.addEventListener('install', (e) => {
